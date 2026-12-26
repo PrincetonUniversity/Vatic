@@ -29,6 +29,15 @@ and hourly security-constrained economic dispatch (SCED) via Pyomo and Egret.
   The restart test needs a real CBC executable. Skipping end-to-end tests
   leaves simulation behavior unverified.
 
+## Release citations
+
+Before tagging a release, update the version, release date and URL in
+`CITATION.cff` and remove any previous commit hash. Zenodo reads metadata
+from the tagged revision. Once the tag exists, verify the README citation
+and BibTeX entry against its commit and keep the author order consistent
+with `CITATION.cff`. The project DOI identifies the archived collection.
+Only use a version DOI after checking that its record matches the tag.
+
 ## Deeper Docs (Read When Relevant)
 
 - [Installation, solver options and reports](../README.md)

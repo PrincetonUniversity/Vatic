@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "Please cite the version of Vatic used in your research."
+title: Vatic
+type: software
+authors:
+  - family-names: Grzadkowski
+    given-names: Michal
+  - family-names: Fang
+    given-names: Junying (Alice)
+  - family-names: Yang
+    given-names: Xinshuo
+  - family-names: Solomon
+    given-names: Amit
+  - family-names: Sircar
+    given-names: Ronnie
+  - family-names: Bino
+    given-names: Michael
+version: "0.6.0"
+date-released: "2026-12-26"
+commit: a9b093956177db17d8002b298527b5c449282bc0
+repository-code: "https://github.com/PrincetonUniversity/Vatic"
+url: "https://github.com/PrincetonUniversity/Vatic/releases/tag/v0.6.0"

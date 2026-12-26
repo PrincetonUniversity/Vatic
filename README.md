@@ -1,7 +1,7 @@
 [![CI](https://github.com/PrincetonUniversity/Vatic/actions/workflows/ci.yml/badge.svg)](
 https://github.com/PrincetonUniversity/Vatic/actions/workflows/ci.yml)
 
-[![DOI](https://zenodo.org/badge/406584271.svg)](https://zenodo.org/badge/latestdoi/406584271)
+[![Zenodo DOI for all archived versions](https://zenodo.org/badge/DOI/10.5281/zenodo.7847587.svg)](https://doi.org/10.5281/zenodo.7847587)
 
 > [!IMPORTANT]
 > **License Notice**
@@ -21,6 +21,32 @@ optimization as implemented in [Pyomo](http://www.pyomo.org/) to power grid form
 
 
 See the [release notes](CHANGELOG.md) for changes and upgrade guidance. Check your installed version with `vatic-det --version`.
+
+## Citing Vatic
+
+For a publication list, use this software citation for version 0.6.0.
+
+> Michal Grzadkowski, Junying (Alice) Fang, Xinshuo Yang, Amit Solomon, Ronnie Sircar, and Michael Bino. *Vatic*. [Version 0.6.0](https://github.com/PrincetonUniversity/Vatic/releases/tag/v0.6.0), GitHub, 2026. [Commit `a9b0939`](https://github.com/PrincetonUniversity/Vatic/tree/a9b093956177db17d8002b298527b5c449282bc0)
+
+For LaTeX, add this BibTeX entry to your `.bib` file.
+
+```bibtex
+@misc{vatic,
+  author       = {Grzadkowski, Michal and Fang, Junying (Alice) and Yang, Xinshuo and
+                  Solomon, Amit and Sircar, Ronnie and Bino, Michael},
+  title        = {{Vatic}},
+  year         = {2026},
+  howpublished = {Version 0.6.0, GitHub repository,
+                  \url{https://github.com/PrincetonUniversity/Vatic/tree/a9b093956177db17d8002b298527b5c449282bc0}}
+}
+```
+
+If your template does not already provide `\url`, add `\usepackage{url}` to
+the preamble. Cite the software with `\cite{vatic}`.
+
+If you used another release or commit, give its version, year and permalink.
+The [Zenodo project DOI](https://doi.org/10.5281/zenodo.7847587) covers all
+archived versions. For a specific archived release, use that release's own DOI.
 
 ## Installing Vatic ##
 
