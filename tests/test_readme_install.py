@@ -94,3 +94,13 @@ def test_rts_gmlc_submodule_points_at_gridmod(readme_text):
     assert gitmodules[section]["path"] == "vatic/data/grids/RTS-GMLC"
     url = re.sub(r"\.git$", "", gitmodules[section]["url"].rstrip("/"))
     assert url == "https://github.com/GridMod/RTS-GMLC"
+
+
+def test_ci_installs_its_own_conda():
+    """Hosted runners can drop the preinstalled Conda base between image updates."""
+    workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    steps = workflow.split("uses: conda-incubator/setup-miniconda@")[1:]
+    assert steps
+    for step in steps:
+        setup = step.split("\n      - ", 1)[0]
+        assert "miniforge-version:" in setup
