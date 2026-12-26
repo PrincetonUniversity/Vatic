@@ -1,2 +1,3 @@
 graft vatic/data/grids
 include CHANGELOG.md docs/reproducibility.md
+global-exclude .git .gitignore .gitmodules .DS_Store Thumbs.db

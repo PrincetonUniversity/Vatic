@@ -119,3 +119,13 @@ def test_release_version_matches_installed_package():
     assert latest and latest[1] == f"v{version}"
     output = subprocess.check_output(["vatic-det", "--version"], text=True)
     assert output.strip() == f"Vatic {version}"
+
+
+def test_installed_grid_excludes_checkout_metadata():
+    """Recursive grid packaging must leave submodule pointers and caches behind."""
+    files = metadata.files("Vatic")
+    assert files
+    names = {p.name for p in files}
+    assert "REAL_TIME_regional_Load.csv" in names
+    assert not names.intersection({".git", ".gitignore", ".gitmodules",
+                                   ".DS_Store", "Thumbs.db"})
