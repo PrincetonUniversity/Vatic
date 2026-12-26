@@ -1,29 +1,57 @@
 """Interfaces for running Vatic simulations from the command line."""
 
 import argparse
+import sqlite3
 from datetime import datetime
 from pathlib import Path
 from ast import literal_eval
 
+from .checkpoint import Checkpoint, CheckpointError, fingerprint
 from .data import load_input
 from .engines import Simulator
 
 
 def _validate_paths(parser, args):
     """Do not let simulation outputs or initial conditions overwrite live files."""
+    state = args.checkpoint or args.resume
+    if args.checkpoint_every is not None and (not state or args.checkpoint_every <= 0):
+        parser.error("--checkpoint-every needs --checkpoint or --resume and a positive interval")
+    if not state and not args.progress_file:
+        return
+
     directory = (args.out_dir or Path.cwd()).resolve()
-    reserved = {
-        directory / name for name in (
-            "hourly_summary.csv", "ruc_summary.csv", "runtimes.csv",
-            "thermal_detail.csv", "renew_detail.csv", "daily_commits.csv",
-            "bus_detail.csv", "line_detail.csv", "output.p.gz",
-        )
-    }
+    reserved = {(directory / name).resolve() for name in (
+        "hourly_summary.csv", "ruc_summary.csv", "runtimes.csv",
+        "thermal_detail.csv", "renew_detail.csv", "daily_commits.csv",
+        "bus_detail.csv", "line_detail.csv", "output.p.gz",
+    )}
+    reserved.add(directory)
     reserved.update(path.resolve() for path in (
         args.init_ruc_file, args.init_conds_file, args.last_conds_file
     ) if path)
-    if args.progress_file and args.progress_file.resolve() in reserved:
-        parser.error("choose a separate file for --progress-file")
+    if args.renew_costs and len(args.renew_costs) == 1:
+        reserved.add(Path(args.renew_costs[0]).resolve())
+
+    def conflicts(path):
+        dest = path.resolve()
+        if args.create_plots and dest.parent == (directory / "plots").resolve():
+            return True
+        return dest in reserved or (path.exists() and any(
+            other.exists() and other.samefile(path) for other in reserved))
+
+    if state:
+        if args.resume and (not state.is_file() or state.is_symlink()):
+            parser.error("--resume needs an existing regular checkpoint file")
+        files = {Path(str(state) + suffix) for suffix in ("", "-journal", "-shm", "-wal")}
+        if args.checkpoint and any(p.exists() or p.is_symlink() for p in files):
+            parser.error("--checkpoint needs a new file")
+        if any(conflicts(p) for p in files):
+            parser.error("choose a separate file for the checkpoint")
+        reserved.update(p.resolve() for p in files)
+
+    progress = args.progress_file
+    if progress and (conflicts(progress) or progress.exists() or progress.is_symlink()):
+        parser.error("choose a separate new file for --progress-file")
 
 
 def run_deterministic():
@@ -51,6 +79,14 @@ def run_deterministic():
 
     parser.add_argument("--progress-file", type=Path,
                         help="write a live CSV after every completed dispatch")
+
+    restart = parser.add_mutually_exclusive_group()
+    restart.add_argument("--checkpoint", type=Path, metavar="FILE",
+                         help="create a new restart checkpoint")
+    restart.add_argument("--resume", type=Path, metavar="FILE",
+                         help="continue from a checkpoint and update it in place")
+    parser.add_argument("--checkpoint-every", type=int, metavar="HOURS",
+                        help="save every N completed hours (default: 24)")
 
     # which solver is used for optimizations within the simulation, and which
     # solver hyper-parameters will be used
@@ -205,7 +241,13 @@ def run_deterministic():
     if args.progress_file:
         options["progress_file"] = args.progress_file
 
-    Simulator(
+    if args.checkpoint or args.resume:
+        identity = fingerprint(args, template_data, gen_data, load_data)
+        options["checkpoint"] = Checkpoint(
+            args.checkpoint or args.resume, identity,
+            args.checkpoint_every or 24, resume=args.resume is not None)
+
+    simulator = Simulator(
         template_data, gen_data, load_data, out_dir=out_dir,
         start_date=args.start_date, num_days=args.num_days, solver=args.solver,
         solver_options=solver_args, run_lmps=args.lmps, mipgap=args.ruc_mipgap,
@@ -224,4 +266,8 @@ def run_deterministic():
         verbosity=args.verbose, output_max_decimals=args.output_max_decimals,
         create_plots=args.create_plots, renew_costs=renew_costs,
         save_to_csv=args.csv, last_conditions_file=args.last_conds_file
-        ).simulate(**options)
+        )
+    try:
+        simulator.simulate(**options)
+    except (CheckpointError, sqlite3.Error, FileExistsError) as exc:
+        parser.error(str(exc))

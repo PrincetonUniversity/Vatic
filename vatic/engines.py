@@ -10,7 +10,10 @@ import time
 import datetime
 import math
 import pandas as pd
-from contextlib import nullcontext
+from contextlib import ExitStack
+from itertools import islice
+
+from .checkpoint import Checkpoint
 from copy import deepcopy
 
 from .data_providers import PickleProvider
@@ -224,25 +227,37 @@ class Simulator:
                                   symbolic_solver_labels=True,
                                   **self.sced_formulations)
 
-    def simulate(self, *, progress_file: Path | None = None) -> dict[str, pd.DataFrame]:
+    def simulate(self, *, progress_file: Path | None = None,
+                 checkpoint: Checkpoint | None = None) -> dict[str, pd.DataFrame]:
         """Top-level runner of a simulation's alternating RUCs and SCEDs.
 
         See prescient.simulator.Simulator.simulate() for the original
         implementation of this logic.
 
         """
-        with journal(progress_file) if progress_file else nullcontext() as append:
-            return self._simulate(append)
+        with ExitStack() as stack:
+            if checkpoint:
+                stack.enter_context(checkpoint.open(self))
+            append = stack.enter_context(journal(progress_file)) if progress_file else None
+            if append:
+                for step, stats in self._stats_manager._sced_stats.items():
+                    append(step, stats)
+            return self._simulate(append, checkpoint)
 
-    def _simulate(self, append):
+    def _simulate(self, append, checkpoint):
         simulation_start_time = time.monotonic()
+        completed = 0
+        if checkpoint and checkpoint.resume:
+            simulation_start_time -= checkpoint.elapsed
+            completed = checkpoint.steps
+        else:
+            self.initialize_oracle()
+            self.simulation_times['Init'] += time.monotonic() - simulation_start_time
+            if checkpoint:
+                checkpoint.save(self, 0, time.monotonic() - simulation_start_time)
 
-        # create commitments for the first day using an initial unit commitment
-        self.initialize_oracle()
-        self.simulation_times['Init'] += time.monotonic() - simulation_start_time
-
-        # simulate each time period
-        for time_step in self._time_manager.time_steps():
+        remaining = islice(self._time_manager.time_steps(), completed, None)
+        for time_step in remaining:
             self._current_timestep = time_step
 
             # run the day-ahead RUC at some point in the day before
@@ -257,11 +272,17 @@ class Simulator:
             self.call_oracle()
             self.simulation_times['Sim'] += time.monotonic() - oracle_start_time
 
-            if append:
+            completed += 1
+            if append or checkpoint:
                 stats = self._stats_manager._sced_stats[time_step]
                 stats["elapsed_s"] = round(time.monotonic() - simulation_start_time, 3)
-                append(time_step, stats)
+                if append:
+                    append(time_step, stats)
+            if checkpoint and completed % checkpoint.interval == 0:
+                checkpoint.save(self, completed, time.monotonic() - simulation_start_time)
 
+        if checkpoint and completed != checkpoint.steps:
+            checkpoint.save(self, completed, time.monotonic() - simulation_start_time)
         sim_time = time.monotonic() - simulation_start_time
 
         if self.verbosity > 0:

@@ -94,6 +94,7 @@ def detailed_csv_run(workdir, default_run, detail1_run):
         "--csv", "--output-detail", "2", "--create-plots", "--lmps",
         "--out-dir", str(out_dir),
         "--progress-file", str(workdir / "progress.csv"),
+        "--checkpoint", str(workdir / "lmps.db"), "--checkpoint-every", "13",
         "--init-ruc-file", str(default_run["ruc_file"]),
         "--init-conditions-file", str(detail1_run["last_conds"]),
         cwd=workdir,
@@ -192,3 +193,13 @@ def test_progress_matches_csv(detailed_csv_run, workdir):
     final = pd.read_csv(detailed_csv_run["out_dir"] / "hourly_summary.csv")
     assert progress.pop("elapsed_s").is_monotonic_increasing
     pd.testing.assert_frame_equal(progress, final, check_dtype=False, check_exact=True)
+
+
+def test_replay_lmps_to_pickle(detailed_csv_run, workdir, detail1_run):
+    """The final partial interval must retain pricing data across formats."""
+    vatic_det("--output-detail", "2", "--lmps", "--resume", str(workdir / "lmps.db"),
+              "--init-conditions-file", str(detail1_run["last_conds"]),
+              "--out-dir", str(workdir / "replay"), cwd=workdir)
+    replay = load_output(workdir / "replay")["bus_detail"].reset_index()
+    original = pd.read_csv(detailed_csv_run["out_dir"] / "bus_detail.csv")
+    pd.testing.assert_frame_equal(replay, original, check_dtype=False, check_exact=True)
