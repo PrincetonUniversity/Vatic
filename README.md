@@ -20,6 +20,8 @@ optimization as implemented in [Pyomo](http://www.pyomo.org/) to power grid form
 [Egret](https://github.com/grid-parity-exchange/Egret).
 
 
+See the [release notes](CHANGELOG.md) for changes and upgrade guidance. Check your installed version with `vatic-det --version`.
+
 ## Installing Vatic ##
 
 

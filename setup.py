@@ -4,7 +4,6 @@ import setuptools
 
 setuptools.setup(
     name='Vatic',
-    version='0.4.1-a1',
     description='lightweight PJM power grid interface for Egret + Pyomo',
 
     author='Michal Radoslaw Grzadkowski',
