@@ -104,3 +104,18 @@ def test_ci_installs_its_own_conda():
     for step in steps:
         setup = step.split("\n      - ", 1)[0]
         assert "miniforge-version:" in setup
+
+
+def test_release_version_matches_installed_package():
+    """Catch disagreement between release notes, the wheel and the running CLI."""
+    import subprocess
+
+    import vatic
+
+    version = metadata.version("Vatic")
+    assert vatic.__version__ == version
+    notes = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    latest = re.search(r"^## (v\S+)", notes, flags=re.MULTILINE)
+    assert latest and latest[1] == f"v{version}"
+    output = subprocess.check_output(["vatic-det", "--version"], text=True)
+    assert output.strip() == f"Vatic {version}"

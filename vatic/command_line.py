@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from ast import literal_eval
 
+from . import __version__
 from .checkpoint import Checkpoint, CheckpointError, fingerprint
 from .data import load_input
 from .engines import Simulator
@@ -61,6 +62,8 @@ def run_deterministic():
     # that are accessible to the user through the command line interface...
     parser = argparse.ArgumentParser(
         "vatic-det", description="Simulate a deterministic scenario.")
+
+    parser.add_argument("--version", action="version", version=f"Vatic {__version__}")
 
     # ...starting with which power grid dataset should be used
     parser.add_argument("input_grid", type=str,

@@ -1,1 +1,2 @@
 graft vatic/data/grids
+include CHANGELOG.md docs/reproducibility.md
