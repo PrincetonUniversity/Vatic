@@ -47,25 +47,22 @@ INIT_CONDS_COLUMNS = ["GEN", "UnitOnT0State", "PowerGeneratedT0"]
 
 
 def _readme_cited_init_conditions_file(readme_text: str) -> Path:
-    assert ("vatic/data/grids/Texas-7k/TX_Data/FormattedData/.../noTX/"
-            "on_time_7.10.csv") in readme_text
-
-    matches = list((REPO_ROOT / "vatic/data/grids/Texas-7k/TX_Data/"
-                    "FormattedData").rglob("noTX/on_time_7.10.csv"))
-    assert len(matches) == 1, matches
-    return matches[0]
+    relative = "vatic/data/grids/initial-state/Texas-7k/on_time_7.10.csv"
+    assert relative in readme_text
+    return REPO_ROOT / relative
 
 
 def test_readme_init_conditions_example_path_exists(readme_text):
     assert _readme_cited_init_conditions_file(readme_text).is_file()
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "README cites a wide-format PLEXOS file as the Texas-7k default initial "
-    "conditions; Vatic actually uses initial-state/Texas-7k/on_time_7.10.csv"))
 def test_readme_init_conditions_example_is_the_default_used(readme_text):
+    """Compare the installed loader with the checkout even outside editable installs."""
     cited = _readme_cited_init_conditions_file(readme_text)
-    assert Path(T7kLoader(None).init_state_file).resolve() == cited.resolve()
+    installed = Path(T7kLoader(None).init_state_file)
+    assert installed.relative_to(INSTALLED_DATA_ROOT) == cited.relative_to(
+        REPO_ROOT / "vatic/data")
+    assert installed.read_bytes() == cited.read_bytes()
 
 
 @pytest.mark.parametrize("loader_cls", [RtsLoader, T7kLoader, T7k2030Loader])
@@ -108,6 +105,17 @@ def _assert_simulatable(grid: str, day: dt.date) -> None:
 @pytest.mark.parametrize("month", [2, 5, 8, 11])
 def test_documented_year_is_supported(grid, month):
     _assert_simulatable(grid, dt.date(DOCUMENTED_YEAR[grid], month, 15))
+
+
+@pytest.mark.parametrize("grid, first, last", [
+    ("RTS-GMLC", dt.date(2020, 1, 1), dt.date(2020, 12, 30)),
+    ("Texas-7k", dt.date(2018, 1, 2), dt.date(2018, 12, 29)),
+    ("Texas-7k_2030", dt.date(2018, 1, 2), dt.date(2018, 12, 29)),
+])
+def test_dispatch_window_includes_next_day(grid, first, last):
+    """Both endpoints in the guide must have 24 more hours for planning."""
+    _assert_simulatable(grid, first)
+    _assert_simulatable(grid, last)
 
 
 def _known_gap(reason: str):

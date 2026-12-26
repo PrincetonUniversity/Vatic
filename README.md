@@ -23,6 +23,7 @@ optimization as implemented in [Pyomo](http://www.pyomo.org/) to power grid form
 ## Installing Vatic ##
 
 
+Install [Git LFS](https://git-lfs.com/) and run `git lfs install` before cloning.
 After making sure you have a Python version within 3.8 through 3.11 installed, clone the repository using one of the following from command line:
 
 ```git clone https://github.com/PrincetonUniversity/Vatic.git```
@@ -31,7 +32,7 @@ OR
 
 ```git clone git@github.com:PrincetonUniversity/Vatic.git```
 
-Move to the newely created directory
+Move to the newly created directory
 ```cd Vatic```
 
 Make sure you have anaconda installed. On the cluster, run the following command
@@ -41,8 +42,10 @@ To create a virtual environment, whose name is "vatic-test", run the following c
 and activate it:
 `conda activate vatic-test`. 
 
-Then, from inside the cloned directory, install Vatic:
+Then, from inside the cloned directory, fetch the data before installing Vatic:
 ```
+git lfs pull
+git submodule update --init
 pip install .
 ```
 
@@ -61,8 +64,9 @@ few modifications (see release notes).
 We have also included a hypothetical 2030 version of the Texas-7k grid in which renewables penetration has
 been increased to roughly 50%, as opposed to 20% in the default 2020 version.
 
-You can additionally download the smaller testing [RTS-GMLC](https://github.com/GridMod/RTS-GMLC) grid for
-use with Vatic by running ```cd Vatic; git submodule init; git submodule update; pip install .```.
+The [RTS-GMLC](https://github.com/GridMod/RTS-GMLC) test grid is a Git
+submodule. If you updated a checkout or restored missing data, repeat the
+fetch and installation commands above so the installed copy includes them.
 
 
 ## Running Vatic ##
@@ -76,6 +80,8 @@ is:
 
 `start_date` is the first day that will be simulated by Vatic, given in YYYY-MM-DD format. For RTS-GMLC, only dates in
 2020 are supported, while the Texas grids only support dates in 2018.
+Allow a complete additional day of forecasts after the last dispatch.
+See [tested date ranges and initialization choices](docs/reproducibility.md#choose-the-study-window).
 
 `num_days` is the number of days to simulate from the starting date and must therefore be given as a positive integer.
 
@@ -161,17 +167,26 @@ And the results will be stored at the newly created directory whose name is the 
  - `--reserve-shortfall-penalty` The dollar amount the grid should be penalized per MWh if the reserve requirement is
                                  not met.
 
+ - `--progress-file` Write a new CSV after each completed dispatch. The file includes the hourly summary fields and elapsed seconds.
+
+ - `--checkpoint` Create a new checkpoint for a long run. Tracking is off by default.
+
+ - `--checkpoint-every` Save every N completed hours (default 24), in addition to initialization and completion.
+
+ - `--resume` Continue the original scenario from a checkpoint and update it in place. Use a new progress filename.
+   See the [worked restart example](docs/reproducibility.md#track-and-resume-a-run).
+
  - `--init-ruc-file` If this file exists, it will be treated as a saved reliability unit commitment from a previous
-                     iteration of Vatic that used the same grid and starting date. If it doesn't exist, Vatic will save
+                     iteration of Vatic. Reuse it only with identical inputs, initial conditions and RUC settings. If it doesn't exist, Vatic will save
                      the RUC from this run to the file for future use. The cached RUC file takes the form of a `.p`
                      pickled Python object that is in the ballpark of `600K` and `30M` in size for the RTS-GMLC and the
                      Texas grids respectively.
 
  - `--init-conditions-file` Alternative initial conditions to use for the thermal generator states. Although both
                             RTS-GMLC and Texas-7k come with a "default" set of initial conditions (see for e.g.
-                            `vatic/data/grids/Texas-7k/TX_Data/FormattedData/.../noTX/on_time_7.10.csv`), for specific
+                            `vatic/data/grids/initial-state/Texas-7k/on_time_7.10.csv`), for specific
                             simulation days these may not be appropriate as the grid will struggle to reconcile the
                             states to the actual state of the grid in the first simulation hour.
 
  - `--last-conditions-file` If given, the final states of the thermal generators will be saved to use as initial states
-                            for another simulation run (see `init-conditions-file` above).
+                            for another simulation run (see `--init-conditions-file` above). Use `--resume` to continue the same run.
