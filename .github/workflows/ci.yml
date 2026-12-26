@@ -22,9 +22,12 @@ jobs:
           lfs: 'true'
           submodules: 'recursive'
 
-      - uses: conda-incubator/setup-miniconda@v2
+      # Hosted images no longer consistently provide a Conda base.
+      - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
-          auto-update-conda: true
+          miniforge-version: "26.11.0-0"
+          activate-environment: ""
+          channels: conda-forge
 
       - name: ref-run
         shell: bash -l {0}
@@ -33,7 +36,7 @@ jobs:
           cd $GITHUB_WORKSPACE
           git submodule update --init
 
-          conda create --name vatic-env --file vatic/tests/spec-file_linux.txt
+          conda create --yes --name vatic-env --file vatic/tests/spec-file_linux.txt
           conda activate vatic-env
           pip install .
 
@@ -53,9 +56,11 @@ jobs:
       - name: ruff + mypy on the test suite
         run: |
           pip install ruff==0.7.4 mypy==1.13.0 pytest==8.3.3
-          ruff check tests
+          ruff check tests vatic/progress.py vatic/checkpoint.py
+          ruff format --check vatic/progress.py vatic/checkpoint.py \
+               tests/rts_reference.py tests/test_rts_reference.py tests/test_progress.py tests/test_checkpoint*.py
           mypy --ignore-missing-imports --follow-imports=skip \
-               --python-version 3.8 tests
+               --python-version 3.8 tests vatic/progress.py vatic/checkpoint.py
 
   test:
     runs-on: ${{ matrix.os }}
@@ -72,9 +77,12 @@ jobs:
           lfs: 'true'
           submodules: 'recursive'
 
-      - uses: conda-incubator/setup-miniconda@v2
+      # Hosted images no longer consistently provide a Conda base.
+      - uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4.1.0
         with:
-          auto-update-conda: true
+          miniforge-version: "26.11.0-0"
+          activate-environment: ""
+          channels: conda-forge
 
       - name: test-run
         shell: bash -l {0}
@@ -83,7 +91,7 @@ jobs:
           cd $GITHUB_WORKSPACE
           git submodule update --init
 
-          conda create --name vatic-env -c conda-forge \
+          conda create --yes --name vatic-env -c conda-forge \
                         python=${{ matrix.python-version }} \
                         numpy pandas scipy dill matplotlib pyomo coincbc pytest
 

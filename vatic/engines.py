@@ -10,6 +10,10 @@ import time
 import datetime
 import math
 import pandas as pd
+from contextlib import ExitStack
+from itertools import islice
+
+from .checkpoint import Checkpoint
 from copy import deepcopy
 
 from .data_providers import PickleProvider
@@ -17,6 +21,7 @@ from .model_data import VaticModelData
 from .simulation_state import VaticSimulationState, VaticStateWithScedOffset
 from .models import UCModel
 from .stats_manager import StatsManager
+from .progress import journal
 from .time_manager import VaticTimeManager, VaticTime
 from .ptdf_manager import VaticPTDFManager
 
@@ -222,36 +227,63 @@ class Simulator:
                                   symbolic_solver_labels=True,
                                   **self.sced_formulations)
 
-    def simulate(self) -> dict[str, pd.DataFrame]:
+    def simulate(self, *, progress_file: Path | None = None,
+                 checkpoint: Checkpoint | None = None) -> dict[str, pd.DataFrame]:
         """Top-level runner of a simulation's alternating RUCs and SCEDs.
 
         See prescient.simulator.Simulator.simulate() for the original
         implementation of this logic.
 
         """
-        simulation_start_time = time.time()
+        with ExitStack() as stack:
+            if checkpoint:
+                stack.enter_context(checkpoint.open(self))
+            append = stack.enter_context(journal(progress_file)) if progress_file else None
+            if append:
+                for step, stats in self._stats_manager._sced_stats.items():
+                    append(step, stats)
+            return self._simulate(append, checkpoint)
 
-        # create commitments for the first day using an initial unit commitment
-        self.initialize_oracle()
-        self.simulation_times['Init'] += time.time() - simulation_start_time
+    def _simulate(self, append, checkpoint):
+        simulation_start_time = time.monotonic()
+        completed = 0
+        if checkpoint and checkpoint.resume:
+            simulation_start_time -= checkpoint.elapsed
+            completed = checkpoint.steps
+        else:
+            self.initialize_oracle()
+            self.simulation_times['Init'] += time.monotonic() - simulation_start_time
+            if checkpoint:
+                checkpoint.save(self, 0, time.monotonic() - simulation_start_time)
 
-        # simulate each time period
-        for time_step in self._time_manager.time_steps():
+        remaining = islice(self._time_manager.time_steps(), completed, None)
+        for time_step in remaining:
             self._current_timestep = time_step
 
             # run the day-ahead RUC at some point in the day before
             if time_step.is_planning_time:
-                plan_start_time = time.time()
+                plan_start_time = time.monotonic()
 
                 self.call_planning_oracle()
-                self.simulation_times['Plan'] += time.time() - plan_start_time
+                self.simulation_times['Plan'] += time.monotonic() - plan_start_time
 
             # run the SCED to simulate this time step
-            oracle_start_time = time.time()
+            oracle_start_time = time.monotonic()
             self.call_oracle()
-            self.simulation_times['Sim'] += time.time() - oracle_start_time
+            self.simulation_times['Sim'] += time.monotonic() - oracle_start_time
 
-        sim_time = time.time() - simulation_start_time
+            completed += 1
+            if append or checkpoint:
+                stats = self._stats_manager._sced_stats[time_step]
+                stats["elapsed_s"] = round(time.monotonic() - simulation_start_time, 3)
+                if append:
+                    append(time_step, stats)
+            if checkpoint and completed % checkpoint.interval == 0:
+                checkpoint.save(self, completed, time.monotonic() - simulation_start_time)
+
+        if checkpoint and completed != checkpoint.steps:
+            checkpoint.save(self, completed, time.monotonic() - simulation_start_time)
+        sim_time = time.monotonic() - simulation_start_time
 
         if self.verbosity > 0:
             print("Simulation Complete")

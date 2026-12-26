@@ -8,12 +8,15 @@ are shared between tests via module-scoped fixtures.
 from __future__ import annotations
 
 import bz2
+from datetime import date
 import subprocess
 from pathlib import Path
 
 import dill as pickle
 import pandas as pd
 import pytest
+
+from rts_reference import check_hourly_demand
 
 pytestmark = [pytest.mark.e2e, pytest.mark.usefixtures("cbc_available")]
 
@@ -90,6 +93,8 @@ def detailed_csv_run(workdir, default_run, detail1_run):
     vatic_det(
         "--csv", "--output-detail", "2", "--create-plots", "--lmps",
         "--out-dir", str(out_dir),
+        "--progress-file", str(workdir / "progress.csv"),
+        "--checkpoint", str(workdir / "lmps.db"), "--checkpoint-every", "13",
         "--init-ruc-file", str(default_run["ruc_file"]),
         "--init-conditions-file", str(detail1_run["last_conds"]),
         cwd=workdir,
@@ -107,6 +112,12 @@ def test_output_defaults_to_invocation_dir_as_compressed_pickle(default_run):
     assert isinstance(summary, pd.DataFrame)
     assert len(summary) == 24, "one simulated day should give 24 hours"
     assert summary["Demand"].gt(0).all()
+
+
+def test_rts_demand_matches_five_minute_load(default_run):
+    """A positive daily series can still use the wrong hour or grid region."""
+    frame = load_output(default_run["cwd"])["hourly_summary"]
+    check_hourly_demand(frame.reset_index().to_dict("records"), date.fromisoformat(DATE), 1)
 
 
 def test_output_detail_0_is_hourly_system_summaries_only(default_run):
@@ -174,3 +185,21 @@ def test_last_conditions_file_round_trips(detail1_run, detailed_csv_run):
 
     # detailed_csv_run succeeded using it as --init-conditions-file
     assert (detailed_csv_run["out_dir"] / "hourly_summary.csv").is_file()
+
+
+def test_progress_matches_csv(detailed_csv_run, workdir):
+    """The live and final reports must describe the very same SCED solves."""
+    progress = pd.read_csv(workdir / "progress.csv")
+    final = pd.read_csv(detailed_csv_run["out_dir"] / "hourly_summary.csv")
+    assert progress.pop("elapsed_s").is_monotonic_increasing
+    pd.testing.assert_frame_equal(progress, final, check_dtype=False, check_exact=True)
+
+
+def test_replay_lmps_to_pickle(detailed_csv_run, workdir, detail1_run):
+    """The final partial interval must retain pricing data across formats."""
+    vatic_det("--output-detail", "2", "--lmps", "--resume", str(workdir / "lmps.db"),
+              "--init-conditions-file", str(detail1_run["last_conds"]),
+              "--out-dir", str(workdir / "replay"), cwd=workdir)
+    replay = load_output(workdir / "replay")["bus_detail"].reset_index()
+    original = pd.read_csv(detailed_csv_run["out_dir"] / "bus_detail.csv")
+    pd.testing.assert_frame_equal(replay, original, check_dtype=False, check_exact=True)
