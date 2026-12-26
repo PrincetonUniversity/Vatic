@@ -93,6 +93,7 @@ def detailed_csv_run(workdir, default_run, detail1_run):
     vatic_det(
         "--csv", "--output-detail", "2", "--create-plots", "--lmps",
         "--out-dir", str(out_dir),
+        "--progress-file", str(workdir / "progress.csv"),
         "--init-ruc-file", str(default_run["ruc_file"]),
         "--init-conditions-file", str(detail1_run["last_conds"]),
         cwd=workdir,
@@ -183,3 +184,11 @@ def test_last_conditions_file_round_trips(detail1_run, detailed_csv_run):
 
     # detailed_csv_run succeeded using it as --init-conditions-file
     assert (detailed_csv_run["out_dir"] / "hourly_summary.csv").is_file()
+
+
+def test_progress_matches_csv(detailed_csv_run, workdir):
+    """The live and final reports must describe the very same SCED solves."""
+    progress = pd.read_csv(workdir / "progress.csv")
+    final = pd.read_csv(detailed_csv_run["out_dir"] / "hourly_summary.csv")
+    assert progress.pop("elapsed_s").is_monotonic_increasing
+    pd.testing.assert_frame_equal(progress, final, check_dtype=False, check_exact=True)

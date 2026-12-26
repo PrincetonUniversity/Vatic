@@ -9,6 +9,23 @@ from .data import load_input
 from .engines import Simulator
 
 
+def _validate_paths(parser, args):
+    """Do not let simulation outputs or initial conditions overwrite live files."""
+    directory = (args.out_dir or Path.cwd()).resolve()
+    reserved = {
+        directory / name for name in (
+            "hourly_summary.csv", "ruc_summary.csv", "runtimes.csv",
+            "thermal_detail.csv", "renew_detail.csv", "daily_commits.csv",
+            "bus_detail.csv", "line_detail.csv", "output.p.gz",
+        )
+    }
+    reserved.update(path.resolve() for path in (
+        args.init_ruc_file, args.init_conds_file, args.last_conds_file
+    ) if path)
+    if args.progress_file and args.progress_file.resolve() in reserved:
+        parser.error("choose a separate file for --progress-file")
+
+
 def run_deterministic():
     """The interface for running the command `vatic-det`."""
 
@@ -31,6 +48,9 @@ def run_deterministic():
 
     parser.add_argument("--out-dir", "-o", type=Path, dest="out_dir",
                         help="directory where output will be stored")
+
+    parser.add_argument("--progress-file", type=Path,
+                        help="write a live CSV after every completed dispatch")
 
     # which solver is used for optimizations within the simulation, and which
     # solver hyper-parameters will be used
@@ -159,6 +179,7 @@ def run_deterministic():
                              "of the simulator and its solvers")
 
     args = parser.parse_args()
+    _validate_paths(parser, args)
     template_data, gen_data, load_data = load_input(
         args.input_grid, args.start_date, args.num_days, args.init_conds_file)
 
@@ -180,6 +201,10 @@ def run_deterministic():
     else:
         renew_costs = args.renew_costs
 
+    options = {}
+    if args.progress_file:
+        options["progress_file"] = args.progress_file
+
     Simulator(
         template_data, gen_data, load_data, out_dir=out_dir,
         start_date=args.start_date, num_days=args.num_days, solver=args.solver,
@@ -199,4 +224,4 @@ def run_deterministic():
         verbosity=args.verbose, output_max_decimals=args.output_max_decimals,
         create_plots=args.create_plots, renew_costs=renew_costs,
         save_to_csv=args.csv, last_conditions_file=args.last_conds_file
-        ).simulate()
+        ).simulate(**options)

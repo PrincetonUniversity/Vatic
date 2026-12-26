@@ -13,6 +13,7 @@ import pandas as pd
 from .model_data import VaticModelData
 from .time_manager import VaticTime
 from .compat import hourly_freq
+from .progress import hourly_row
 
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -261,23 +262,9 @@ class StatsManager:
 
         report_dfs = {
             'hourly_summary': pd.DataFrame.from_records([
-                {**time_step.labels(),
-                 **{'FixedCosts': stats['fixed_costs'],
-                    'VariableCosts': stats['variable_costs'],
-                    'LoadShedding': stats['load_shedding'],
-                    'OverGeneration': stats['over_generation'],
-                    'AvailableReserves': stats['available_reserve'],
-                    'ReserveShortfall': stats['reserve_shortfall'],
-                    'RenewablesUsed': stats['renewable_generation'],
-                    'RenewablesAvailable': stats['available_renewables'],
-                    'RenewablesCurtailment': stats['renewables_curtailment'],
-                    'Demand': stats['total_demand'], 'Price': stats['price'],
-                    'Number on/offs': stats['on_offs'],
-                    'Sum on/off ramps': stats['sum_on_off_ramps'],
-                    'Sum nominal ramps': stats['sum_nominal_ramps']}}
+                hourly_row(time_step, stats)
                 for time_step, stats in self._sced_stats.items()
-                ]).drop('Minute', axis=1).set_index(
-                ['Date', 'Hour'], verify_integrity=True)
+                ]).set_index(['Date', 'Hour'], verify_integrity=True)
             }
 
         # somewhat bulky output files
