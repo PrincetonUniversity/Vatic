@@ -46,10 +46,19 @@ def test_live_csv_cannot_alias_final_output(monkeypatch, tmp_path):
     from vatic import command_line
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(sys, "argv", [
-        "vatic-det", "RTS-GMLC", "2020-05-04", "1", "--csv",
-        "--progress-file", "hourly_summary.csv",
-    ])
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "vatic-det",
+            "RTS-GMLC",
+            "2020-05-04",
+            "1",
+            "--csv",
+            "--progress-file",
+            "hourly_summary.csv",
+        ],
+    )
     with patch.object(command_line, "load_input") as loader, pytest.raises(SystemExit):
         command_line.run_deterministic()
     loader.assert_not_called()

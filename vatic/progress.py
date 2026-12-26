@@ -45,7 +45,9 @@ def journal(path: Path):
         stream.flush()
 
         def append(step, stats):
-            writer.writerow({**hourly_row(step, stats), "elapsed_s": stats["elapsed_s"]})
+            writer.writerow(
+                {**hourly_row(step, stats), "elapsed_s": stats["elapsed_s"]}
+            )
             stream.flush()
 
         yield append

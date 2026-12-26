@@ -24,8 +24,10 @@ docker-compose -f docker-compose.test.yml build
 docker-compose -f docker-compose.test.yml run --rm tests sh -c '
   set -e
   cd /src
-  ruff check tests
-  mypy --ignore-missing-imports --follow-imports=skip --python-version 3.8 tests
+  ruff check tests vatic/progress.py vatic/checkpoint.py
+  ruff format --check vatic/progress.py vatic/checkpoint.py \
+       tests/rts_reference.py tests/test_rts_reference.py tests/test_progress.py tests/test_checkpoint*.py
+  mypy --ignore-missing-imports --follow-imports=skip --python-version 3.8 tests vatic/progress.py vatic/checkpoint.py
   cd /work
   exec python -m pytest /src/tests -v "$@"
 ' sh "$@"
