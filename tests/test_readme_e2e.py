@@ -8,12 +8,15 @@ are shared between tests via module-scoped fixtures.
 from __future__ import annotations
 
 import bz2
+from datetime import date
 import subprocess
 from pathlib import Path
 
 import dill as pickle
 import pandas as pd
 import pytest
+
+from rts_reference import check_hourly_demand
 
 pytestmark = [pytest.mark.e2e, pytest.mark.usefixtures("cbc_available")]
 
@@ -107,6 +110,12 @@ def test_output_defaults_to_invocation_dir_as_compressed_pickle(default_run):
     assert isinstance(summary, pd.DataFrame)
     assert len(summary) == 24, "one simulated day should give 24 hours"
     assert summary["Demand"].gt(0).all()
+
+
+def test_rts_demand_matches_five_minute_load(default_run):
+    """A positive daily series can still use the wrong hour or grid region."""
+    frame = load_output(default_run["cwd"])["hourly_summary"]
+    check_hourly_demand(frame.reset_index().to_dict("records"), date.fromisoformat(DATE), 1)
 
 
 def test_output_detail_0_is_hourly_system_summaries_only(default_run):
